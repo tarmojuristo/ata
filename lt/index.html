@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Across the aisle · Seimas 2024–2028</title>
+<meta name="claude:search" content="Interactive data story about votes in Lithuania's Seimas, 2024–2028 term. Search for a member and follow them through a dot plot of agreement with the government, an agreement matrix of every pair, a chart of issues where parties leave their usual side, and a timeline of votes against one's own party. In Lithuanian and English. Editorial layout with large type, light and dark themes. Also known as a parliamentary voting or roll-call visualisation.">
+<meta name="description" content="How the members of Lithuania's Seimas have voted since the 2024 election, who they voted with, and where they surprise.">
+<link rel="icon" href="favicon.svg">
+<script>
+// Struve theme switch: auto, light, dark. Inline this in <head>, before the styles, so the right theme is there at first paint.
+// Button, anywhere on the page:  <button type="button" class="theme-switch" data-theme-switch></button>
+// Styles: struve-theme.css. Canvases, maps and charts that read colours in script redraw on the event:
+//   addEventListener('struve:theme', e => redraw(e.detail.theme))   // 'light' or 'dark'
+const StruveTheme = (() => {
+  const KEY = 'struve-theme-mode', MODES = ['auto', 'light', 'dark'];
+  const root = document.documentElement, system = matchMedia('(prefers-color-scheme: dark)');
+  const start = root.dataset.theme;           // a theme already set on <html> is what "auto" means on that page
+  const icon = body => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+  const ICONS = {
+    auto: icon('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
+    light: icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    dark: icon('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
+  };
+  let mode = 'auto', turns = 0;
+  try { const saved = localStorage.getItem(KEY); if (MODES.includes(saved)) mode = saved } catch {}
+
+  const theme = () => root.dataset.theme || (system.matches ? 'dark' : 'light');
+  const next = () => MODES[(MODES.indexOf(mode) + 1) % MODES.length];
+  function apply() {
+    const want = mode === 'auto' ? start : mode;
+    if (want) root.dataset.theme = want; else delete root.dataset.theme;
+  }
+  function paint() {
+    document.querySelectorAll('[data-theme-switch]').forEach(b => {
+      if (!b.firstElementChild) b.append(document.createElement('span'));
+      b.firstElementChild.innerHTML = ICONS[mode];
+      b.firstElementChild.style.transform = `rotate(${turns * 360}deg)`;
+      b.title = `Theme: ${mode}. Switch to ${next()}`;
+      b.setAttribute('aria-label', b.title);
+    });
+  }
+  const tell = () => dispatchEvent(new CustomEvent('struve:theme', { detail: { mode, theme: theme() } }));
+  function set(m) {
+    if (!MODES.includes(m)) return;
+    mode = m; turns++;
+    try { localStorage.setItem(KEY, mode) } catch {}
+    apply(); paint(); tell();
+  }
+
+  apply();
+  system.addEventListener('change', () => { if (mode === 'auto') tell() });
+  document.addEventListener('click', e => { if (e.target.closest?.('[data-theme-switch]')) set(next()) });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
+  return { set, icons: ICONS, get mode() { return mode }, get theme() { return theme() } };
+})();
+</script>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="struve-theme.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#line" data-t="skip">Skip to the charts</a>
+<header class="bar">
+  <a class="lockup" href="#top" aria-label="Struve Research, top of page"><span data-mark="40"></span><span class="wm"><b>Struve</b><i>Research</i></span></a>
+  <div class="follow">
+    <label for="who" data-t="follow">Follow a member</label>
+    <input id="who" type="text" role="combobox" aria-expanded="false" aria-controls="wholist" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+    <ul id="wholist" role="listbox" aria-label="Members" hidden></ul>
+  </div>
+  <button type="button" class="theme-switch lang" id="lang">LT</button>
+  <button type="button" class="theme-switch" data-theme-switch></button>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <h1 data-t="h1">Across<br>the aisle</h1>
+    <div class="hero-text">
+      <p class="big" data-t="intro">How the members of Lithuania’s Seimas have voted since the 2024 election, who they voted with, and where they surprise.</p>
+      <dl class="counts" id="counts"></dl>
+    </div>
+  </section>
+
+  <section id="line" class="sec">
+    <div class="head">
+      <h2 data-t="h2line">With the government, or against it</h2>
+      <p id="line-lede"></p>
+    </div>
+    <div class="tools">
+      <div class="keys" id="keys" role="group" aria-label="Highlight a party"></div>
+      <div class="seg" id="weight" role="group" aria-label="How votes are counted">
+        <button type="button" data-w="vote" data-t="byvote" aria-pressed="true">Every vote counts</button><button type="button" data-w="bill" data-t="bybill" aria-pressed="false">Every bill counts once</button>
+      </div>
+    </div>
+    <figure>
+      <div id="swarm" class="swarm"></div>
+      <figcaption data-t="capline">Each dot is one member. Its place is the share of their for-and-against votes that matched the governing parties’ majority. Dots are nudged apart so none is hidden. A ring shows the party an unaffiliated member first sat with; a pale dot voted in under a quarter of the votes.</figcaption>
+    </figure>
+    <details class="table"><summary data-t="astable">Same figures as a table</summary><div class="scroll" id="swarm-table"></div></details>
+  </section>
+
+  <section id="pairs" class="sec">
+    <div class="head">
+      <h2 data-t="h2pairs">Who votes like whom</h2>
+      <p data-t="ledepairs">Every member against every other. The more a cell stands out from the page, the more often the two voted the same way. Neighbours are placed by how alike they vote, not by party, so a member who sits in the wrong colour is worth a look.</p>
+    </div>
+    <div class="tools">
+      <div class="seg" id="mphase" role="group" aria-label="Period"></div>
+      <div class="seg" id="msort" role="group" aria-label="Order">
+        <button type="button" data-s="like" data-t="bylike" aria-pressed="true">By likeness</button><button type="button" data-s="party" data-t="byparty" aria-pressed="false">By party</button>
+      </div>
+    </div>
+    <div class="matrix-wrap">
+      <figure><div class="matrix"><canvas id="matrix" role="img" aria-label="Agreement between every pair of members. The table beside it gives the averages by party."></canvas><div id="cross" aria-hidden="true"></div></div></figure>
+      <div class="matrix-side">
+        <div class="ramp" aria-hidden="true"><canvas id="ramp" width="200" height="10"></canvas><span>0%</span><span data-t="agreement">agreement</span><span>100%</span></div>
+        <p class="nodata"><i></i><span data-t="nodata">Fewer than 10 votes in common</span></p>
+        <div id="pair" class="pair" aria-live="off"></div>
+        <h3 data-t="h3avg">Average between parties</h3>
+        <div class="scroll" id="party-table"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="issues" class="sec">
+    <div class="head">
+      <h2 data-t="h2issues">Where parties leave their side</h2>
+      <p id="issues-lede"></p>
+    </div>
+    <figure>
+      <div class="scroll"><div id="topics" class="topics"></div></div>
+      <figcaption data-t="capissues">Distance, in percentage points, from how often the party usually votes with the government on bills proposed by the same side in the same period. Right: closer to the government than usual. Left: further away. The line is a 90% interval found by redrawing the set of bills; where it crosses zero the dot is hollow, because a few bills could explain it. With this many dots, a few filled ones will be chance too. Select a dot to see its bills.</figcaption>
+    </figure>
+    <div id="topic-detail" class="detail" aria-live="polite"></div>
+    <details class="table"><summary data-t="astable">Same figures as a table</summary><div class="scroll" id="topic-table"></div></details>
+  </section>
+
+  <section id="breaks" class="sec">
+    <div class="head">
+      <h2 data-t="h2breaks">Who leaves their party</h2>
+      <p id="breaks-lede"></p>
+    </div>
+    <figure>
+      <div id="rebels" class="rebels"></div>
+      <figcaption data-t="capbreaks">Each mark is one vote against the majority of the member’s own party colleagues. Filled: the member voted with the other side of the house. Hollow: they stood apart from both. Ranked by breaks beyond what the party’s own split on those votes would lead you to expect.</figcaption>
+    </figure>
+  </section>
+
+  <section id="member" class="sec member" aria-live="polite"></section>
+
+  <section id="method" class="sec method">
+    <div class="head"><h2 data-t="h2method">How this was made</h2></div>
+    <div class="cols" id="method-text"></div>
+  </section>
+</main>
+<footer class="foot"><span data-mark="96"></span><div class="wm large"><b>Struve</b><i>Research</i></div><p id="foot"></p></footer>
+<div id="tip" role="status" hidden></div>
+<noscript><p class="noscript">This page draws its charts with JavaScript. Please turn it on.</p></noscript>
+<script src="struve-mark.js"></script>
+<script src="i18n.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

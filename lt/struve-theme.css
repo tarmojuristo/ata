@@ -1,0 +1,21 @@
+/* Struve theme colours and the theme switch. Keep the two dark blocks identical. */
+:root{
+  --bg:#F2F1EE; --raised:#FFFFFF; --ink:#1D2024; --muted:#555B63; --rule:#D9D7D1;
+  --slate:#3E5C76; --signal:#E8590C; --signal-text:#B8440A; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#16191D; --raised:#1F2329; --ink:#EDEDEA; --muted:#A3A9B0; --rule:#2C3138;
+  --slate:#8FA9C2; --signal:#F2692A; --signal-text:#F2692A; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#16191D; --raised:#1F2329; --ink:#EDEDEA; --muted:#A3A9B0; --rule:#2C3138;
+  --slate:#8FA9C2; --signal:#F2692A; --signal-text:#F2692A; color-scheme:dark;
+}
+.theme-switch{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--rule);border-radius:50%;background:none;color:var(--ink);cursor:pointer}
+.theme-switch:hover{border-color:var(--muted)}
+.theme-switch:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.theme-switch span{display:block;width:18px;height:18px;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.theme-switch svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (pointer:coarse){.theme-switch{width:44px;height:44px}}
+@media (prefers-reduced-motion:reduce){.theme-switch span{transition:none}}
+@media print{.theme-switch{display:none}}
