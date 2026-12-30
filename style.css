@@ -140,6 +140,7 @@ details .scroll{max-height:460px;overflow:auto;margin-top:10px}
 .foot p{margin-left:auto;font-size:14px;color:var(--muted);max-width:46ch}
 #tip{position:fixed;z-index:30;left:0;top:0;max-width:300px;padding:9px 12px;border-radius:6px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.4;pointer-events:none}
 #tip b{font-weight:600}#tip span{display:block;opacity:.78}
+[data-logos=off] :is(.lockup,.foot [data-mark],.foot .wm){display:none}[data-logos=off] .follow{margin-left:auto}[data-logos=off] .foot p{margin-left:0}
 .noscript{padding:40px}
 
 @media (max-width:1000px){.matrix-wrap{grid-template-columns:1fr;gap:28px}.mgrid{grid-template-columns:1fr}.mgrid>div>p{min-height:0}}

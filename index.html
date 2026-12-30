@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-logos="off"><!-- "on" shows the Struve logos: header, footer and tab icon -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Across the aisle · XV Riigikogu</title>
 <meta name="claude:search" content="Interactive data story about votes in Estonia's XV Riigikogu. Search for a member and follow them through a dot plot of agreement with the government, an agreement matrix of every pair, a chart of issues where parties leave their usual side, and a timeline of votes against one's own party. In Estonian and English. Editorial layout with large type, light and dark themes. Also known as a parliamentary voting or roll-call visualisation.">
 <meta name="description" content="How the members of Estonia's XV Riigikogu voted, who they voted with, and where they surprise.">
-<link rel="icon" href="favicon.svg">
+<link rel="icon" href="data:,">
+<script>if (document.documentElement.dataset.logos === 'on') document.querySelector('link[rel=icon]').href = 'favicon.svg';</script>
 <script>
 // Struve theme switch: auto, light, dark. Inline this in <head>, before the styles, so the right theme is there at first paint.
 // Button, anywhere on the page:  <button type="button" class="theme-switch" data-theme-switch></button>
