@@ -1,11 +1,11 @@
 :root{
   --paper:var(--bg);
   --f:"Bricolage Grotesque","Helvetica Neue",Helvetica,Arial,sans-serif; --mono:"Fragment Mono",ui-monospace,Menlo,monospace;
-  --REF:#D9A900; --E200:#0F9A94; --SDE:#C92A45; --I:#3B82D6; --KESK:#2F8A43; --EKRE:#4547A0; --NONE:#8C9096;
+  --REF:#D9A900; --E200:#0F9A94; --SDE:#C92A45; --I:#3B82D6; --KESK:#2F8A43; --EKRE:#4547A0; --ERK:var(--ink);--PAREM:var(--ink);--NONE:#8C9096;
   --edge:max(20px,calc((100vw - 1240px)/2));
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--REF:#CDA300;--E200:#17A39C;--SDE:#E24A63;--I:#4C93E6;--KESK:#3B9A52;--EKRE:#8583D6;--NONE:#7D838B}}
-:root[data-theme="dark"]{--REF:#CDA300;--E200:#17A39C;--SDE:#E24A63;--I:#4C93E6;--KESK:#3B9A52;--EKRE:#8583D6;--NONE:#7D838B}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--REF:#CDA300;--E200:#17A39C;--SDE:#E24A63;--I:#4C93E6;--KESK:#3B9A52;--EKRE:#8583D6;--ERK:var(--ink);--PAREM:var(--ink);--NONE:#7D838B}}
+:root[data-theme="dark"]{--REF:#CDA300;--E200:#17A39C;--SDE:#E24A63;--I:#4C93E6;--KESK:#3B9A52;--EKRE:#8583D6;--ERK:var(--ink);--PAREM:var(--ink);--NONE:#7D838B}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:84px}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 var(--f);-webkit-font-smoothing:antialiased}
@@ -33,6 +33,9 @@ a:hover{text-decoration-color:currentColor}
 #wholist li[aria-selected=true]{background:var(--bg)}
 #wholist small{margin-left:auto;color:var(--muted);font-size:13px}
 .dot{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c)}
+.dot.from{background:linear-gradient(90deg,var(--f) 50%,var(--c) 50%)}
+.dot.in{width:12px;height:12px;margin:-1px;border:2.5px solid var(--r);background-origin:border-box;background-clip:padding-box}
+figcaption .dot,figcaption .dot.in{vertical-align:-1px;margin:0 4px 0 1px}
 
 .hero{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:40px;align-items:end;padding:clamp(48px,9vw,120px) var(--edge) clamp(40px,5vw,72px)}
 h1{font:700 clamp(68px,13.6vw,196px)/.82 var(--f);letter-spacing:-.045em;margin-left:-.045em}
@@ -123,7 +126,7 @@ details .scroll{max-height:460px;overflow:auto;margin-top:10px}
 
 .member .name{border-top:1px solid var(--ink);padding-top:18px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px 48px;align-items:end}
 .member .name h2{font-size:clamp(44px,7vw,100px);line-height:.88;letter-spacing:-.04em;overflow-wrap:anywhere}
-.strip{display:flex;height:14px;margin:30px 0 8px;gap:2px}.strip i{background:var(--c);border-radius:2px;min-width:3px}
+.strip{display:flex;height:14px;margin:30px 0 8px;gap:2px}.strip i{background:linear-gradient(var(--c) 55%,var(--r,var(--c)) 55%);border-radius:2px;min-width:3px}
 .strip-key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:var(--muted)}.strip-key span{display:flex;align-items:center;gap:7px}
 .mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 40px;margin-top:40px}
 .mgrid>div>p{font-size:14px;color:var(--muted);margin:4px 0 10px;min-height:4.4em}

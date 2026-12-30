@@ -27,11 +27,25 @@ const seats = D.mps.map((_, m) => D.phases.map((_, p) => {              // the p
   return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null;
 }));
 const first = D.mps.map((_, m) => { for (let v = 0; v < NV; v++) { const q = partyAt(m, v); if (q && q !== 'NONE') return q; } return 'NONE'; });
+// The party a member belongs to while outside a group. It cannot be read from the votes; see data/parties.json.
+const joined = (m, date) => { let q = null; for (const [d, x] of D.mps[m].j || []) if (d <= date.slice(0, 10)) q = x; return q; };
 const latest = D.mps.map((_, m) => { for (let v = NV - 1; v >= 0; v--) { const q = partyAt(m, v); if (q) return q; } return 'NONE'; });
 
-function withGov(m, p, byBill) {
+// How a member looks in a period: q the group, from the group they left during it, party the party they joined.
+const look = D.mps.map((_, m) => D.phases.map((_, p) => {
+  const at = votesIn[p].filter(v => partyAt(m, v));
+  if (!at.length) return { q: 'NONE' };
+  const last = at[at.length - 1], a = partyAt(m, at[0]), b = partyAt(m, last), cut = at.findIndex(v => partyAt(m, v) === b), enough = at.length * .05;
+  const left = a !== b && b === 'NONE' && cut >= enough && at.length - cut >= enough, q = left ? b : seats[m][p];
+  return { q, from: left ? a : null, cut: left ? at[cut] : null, party: q === 'NONE' ? joined(m, D.votes[last][2]) : null };
+}));
+const now = D.mps.map((_, m) => ({ q: latest[m], party: latest[m] === 'NONE' ? joined(m, D.votes[NV - 1][2]) : null }));
+const mdot = l => `<i class="dot${l.from ? ' from' : ''}${l.party ? ' in' : ''}" style="--c:${colour(l.q)}${l.from ? `;--f:${colour(l.from)}` : ''}${l.party ? `;--r:${colour(l.party)}` : ''}"></i>`;
+const standing = (l, k = 1) => T.party[l.q][k] + (l.party ? ` (${T.party[l.party][k]})` : '');
+
+function withGov(m, p, byBill, list = votesIn[p]) {
   let same = 0, n = 0; const bill = new Map();
-  for (const v of votesIn[p]) {
+  for (const v of list) {
     const g = D.votes[v][4], s = S[m][v];
     if (!g || !s) continue;
     const hit = +(s === g), b = D.votes[v][1] < 0 ? 'v' + v : D.votes[v][1];
@@ -40,7 +54,7 @@ function withGov(m, p, byBill) {
   }
   if (n < MIN_VOTES) return null;
   const x = byBill ? [...bill.values()].reduce((s, e) => s + e[0] / e[1], 0) / bill.size : same / n;
-  return { x, same, n, low: n < votesIn[p].length * .25 };
+  return { x, same, n, low: n < list.length * .25 };
 }
 const gov = ['vote', 'bill'].map(w => D.mps.map((_, m) => D.phases.map((_, p) => withGov(m, p, w === 'bill'))));
 function pair(a, b, list) {
@@ -117,10 +131,11 @@ function drawSwarm(force) {
       lines.forEach((q, i) => { s += `<text class="sub" x="0" y="${ty + 19 + i * 17}" font-size="13.5">${esc(q)}</text>`; });
       if (!L.small) s += `<text class="mono" x="0" y="${ty + 21 + lines.length * 17}">${sub}</text><text class="mono" x="0" y="${ty + 38 + lines.length * 17}">${T.votes(ph.read)}</text>`;
     });
+    s += `<defs>${[...new Set(L.pos.flatMap(({ p, put }) => put.map(d => look[d.m][p]).filter(l => l.from).map(l => l.from)))].map(f => `<linearGradient id="left-${f}"><stop offset=".5" stop-color="${colour(f)}"/><stop offset=".5" stop-color="${colour('NONE')}"/></linearGradient>`).join('')}</defs>`;
     s += '<path class="thread"/><g id="partynames"></g><g id="dots">';
     L.pos.forEach(({ p, put }) => put.forEach(d => {
-      const q = seats[d.m][p], ring = q === 'NONE' && first[d.m] !== 'NONE';
-      s += `<circle class="d${d.g.low ? ' low' : ''}" data-m="${d.m}" data-p="${p}" r="${ring ? L.r - 1 : L.r}" fill="${colour(q)}"${ring ? ` stroke="${colour(first[d.m])}" stroke-width="2"` : ''}/>`;
+      const l = look[d.m][p], fill = l.from ? `url(#left-${l.from})` : colour(l.q);
+      s += `<circle class="d${d.g.low ? ' low' : ''}" data-m="${d.m}" data-p="${p}" r="${l.party ? L.r - .5 : L.r}" fill="${fill}"${l.party ? ` stroke="${colour(l.party)}" stroke-width="${L.small ? 1.5 : 2.2}"` : ''}/>`;
     }));
     el.innerHTML = s + '</g><g id="sel"></g></svg>';
   }
@@ -138,7 +153,7 @@ function drawSwarm(force) {
   }).join('');
   dim(); drawThread();
 }
-const dim = () => $$('#dots .d').forEach(c => c.classList.toggle('off', !!state.party && seats[c.dataset.m][c.dataset.p] !== state.party));
+const dim = () => $$('#dots .d').forEach(c => c.classList.toggle('off', (() => { const l = look[c.dataset.m][c.dataset.p]; return !!state.party && ![l.q, l.from, l.party].includes(state.party); })()));
 function drawThread() {
   if (!W.pos) return;
   const pts = W.pos.map(r => r.by.get(state.mp)).filter(Boolean), path = $('#swarm .thread');
@@ -151,8 +166,10 @@ function drawThread() {
   }).join('');
 }
 tips($('#swarm'), '.d', c => {
-  const m = +c.dataset.m, p = +c.dataset.p, g = gov[state.weight][m][p], q = seats[m][p];
-  return `<b>${esc(D.mps[m].name)}</b><span>${T.party[q][1]}${q === 'NONE' && first[m] !== 'NONE' ? T.first(T.party[first[m]][1]) : ''}</span>${T.withGov(pct(g.x, 1))}<span>${T.same(g.same, g.n)}</span>`;
+  const m = +c.dataset.m, p = +c.dataset.p, g = gov[state.weight][m][p], l = look[m][p];
+  const part = f => { const r = withGov(m, p, state.weight === 1, votesIn[p].filter(f)); return r ? pct(r.x) : '–'; };
+  const about = l.from ? T.left(T.party[l.from][1], day(D.votes[l.cut][2]), part(v => v < l.cut), part(v => v >= l.cut)) : l.q === 'NONE' && first[m] !== 'NONE' ? T.first(T.party[first[m]][1]) : '';
+  return `<b>${esc(D.mps[m].name)}</b><span>${T.party[l.q][1]}${l.q === 'NONE' ? l.party ? T.memberOf(T.party[l.party][1]) : first[m] !== 'NONE' ? T.noParty : '' : ''}</span>${T.withGov(pct(g.x, 1))}<span>${T.same(g.same, g.n)}</span>${about ? `<span>${about}</span>` : ''}`;
 });
 $('#swarm').addEventListener('click', e => { const c = e.target.closest('.d'); if (c) pick(+c.dataset.m); });
 
@@ -169,7 +186,7 @@ seg($('#weight'), d => { state.weight = d.w === 'bill' ? 1 : 0; drawSwarm(); swa
 
 function swarmTable() {
   $('#swarm-table').innerHTML = `<table><thead><tr><th>${T.member}</th><th>${T.partyLast}</th>${filled.map(p => `<th style="text-align:right">${esc(pname(p))}</th>`).join('')}</tr></thead><tbody>${
-    D.mps.map((m, i) => `<tr><td class="t">${esc(m.name)}</td><td class="t">${T.party[latest[i]][1]}</td>${filled.map(p => { const g = gov[state.weight][i][p]; return `<td>${g ? `${pct(g.x, 1)} (${g.same}/${g.n})` : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+    D.mps.map((m, i) => `<tr><td class="t">${esc(m.name)}</td><td class="t">${standing(now[i])}</td>${filled.map(p => { const g = gov[state.weight][i][p]; return `<td>${g ? `${pct(g.x, 1)} (${g.same}/${g.n})` : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
 }
 const partyMean = (q, p) => mean(gov[state.weight].flatMap((r, m) => r[p] && !r[p].low && seats[m][p] === q ? [r[p].x] : []));
 function lede() {
@@ -194,8 +211,9 @@ function drawMatrix() {
   Object.assign(M, { order, cell, o, n });
   const snap = i => Math.round((o + i * cell) * dpr) / dpr;
   order.forEach((a, i) => {
-    g.fillStyle = P(seats[a][p]);
+    const l = look[a][p]; g.fillStyle = P(l.q);
     g.fillRect(0, snap(i), bar, snap(i + 1) - snap(i)); g.fillRect(snap(i), 0, snap(i + 1) - snap(i), bar);
+    if (l.party) { g.fillStyle = P(l.party); g.fillRect(bar - 5, snap(i), 5, snap(i + 1) - snap(i)); g.fillRect(snap(i), bar - 5, snap(i + 1) - snap(i), 5); }
     order.forEach((b, j) => { const r = i === j ? { x: 1 } : cellOf(a, b); g.fillStyle = r.x == null ? P('rule') : ramp(r.x); g.fillRect(snap(j), snap(i), snap(j + 1) - snap(j), snap(i + 1) - snap(i)); });
   });
   const rc = $('#ramp').getContext('2d'); for (let i = 0; i < 200; i++) { rc.fillStyle = ramp(i / 199); rc.fillRect(i, 0, 1, 10); }
@@ -209,9 +227,9 @@ function drawCross(h) {
   if (k >= 0) s += box(`left:0;width:${o + n * cell}px;top:${o + k * cell - 2}px;height:${cell + 4}px`, 'var(--signal)', 2);
   if (h) s += box(`left:0;width:${o + n * cell}px;top:${o + h.i * cell - 1}px;height:${cell + 2}px`, 'var(--ink)', 1) + box(`top:0;height:${o + n * cell}px;left:${o + h.j * cell - 1}px;width:${cell + 2}px`, 'var(--ink)', 1);
   $('#cross').innerHTML = s;
-  const p = state.phase, who = m => `<p>${dot(seats[m][p])}${esc(D.mps[m].name)}</p>`;
+  const p = state.phase, who = m => `<p>${mdot(look[m][p])}${esc(D.mps[m].name)}</p>`;
   if (h && h.i !== h.j) { const a = M.order[h.i], b = M.order[h.j], r = cellOf(a, b); $('#pair').innerHTML = `<div class="v">${pct(r.x)}</div>${who(a)}${who(b)}<p class="muted">${r.x == null ? T.fewCommon : T.common(r.same, r.n)}</p>`; }
-  else $('#pair').innerHTML = k >= 0 ? `<p>${dot(seats[state.mp][p])}${esc(D.mps[state.mp].name)}</p><p class="muted">${T.pairHint}</p>` : `<p class="muted">${T.pairNone(esc(D.mps[state.mp].name))}</p>`;
+  else $('#pair').innerHTML = k >= 0 ? `<p>${mdot(look[state.mp][p])}${esc(D.mps[state.mp].name)}</p><p class="muted">${T.pairHint}</p>` : `<p class="muted">${T.pairNone(esc(D.mps[state.mp].name))}</p>`;
 }
 {
   const cv = $('#matrix'), hit = e => { const r = cv.getBoundingClientRect(), j = Math.floor((e.clientX - r.left - M.o) / M.cell), i = Math.floor((e.clientY - r.top - M.o) / M.cell); return i >= 0 && j >= 0 && i < M.n && j < M.n ? { i, j } : null; };
@@ -297,7 +315,7 @@ function breakWords() {
 /* ---------- 5. member ---------- */
 function drawMember() {
   const m = state.mp, name = D.mps[m].name, all = [...Array(NV).keys()].filter(v => partyAt(m, v)), runs = [];
-  for (const v of all) { const q = partyAt(m, v), r = runs[runs.length - 1]; if (r && r.q === q) { r.n++; r.b = v; } else runs.push({ q, n: 1, a: v, b: v }); }
+  for (const v of all) { const q = partyAt(m, v), party = q === 'NONE' ? joined(m, D.votes[v][2]) : null, r = runs[runs.length - 1]; if (r && r.q === q && r.party === party) { r.n++; r.b = v; } else runs.push({ q, party, n: 1, a: v, b: v }); }
   const per = D.personal.find(p => p.mp === m), mine = D.breaks.filter(b => b[0] === m), cast = all.filter(v => S[m][v]).length;
   // Bridges: agreement with someone, minus how often this member's own colleagues made the same choice as that person.
   const col = new Map(), colleagues = v => { if (!col.has(v)) { const q = partyAt(m, v), a = [0, 0]; if (q !== 'NONE') for (let o = 0; o < NM; o++) if (o !== m && S[o][v] && partyAt(o, v) === q) a[S[o][v] > 0 ? 1 : 0]++; col.set(v, a); } return col.get(v); };
@@ -308,13 +326,13 @@ function drawMember() {
     for (const v of all) { const s = S[m][v] * S[o][v]; if (!s) continue; n++; same += s > 0; if (side(m, v) !== side(o, v)) { const [no, yes] = colleagues(v), t = no + yes; if (t >= 4) { xn++; xs += s > 0; exp += (S[o][v] > 0 ? yes : no) / t; } } }
     return { o, n, same, x: same / n, xn, xs, exp, plus: xs - exp };
   }).filter(r => r && r.n >= Math.max(20, cast * .25));
-  const row = (r, a, b) => `<li>${dot(latest[r.o])}<button type="button" data-m="${r.o}">${esc(D.mps[r.o].name)}</button><span class="r">${a}<br><small>${b}</small></span></li>`;
+  const row = (r, a, b) => `<li>${mdot(now[r.o])}<button type="button" data-m="${r.o}">${esc(D.mps[r.o].name)}</button><span class="r">${a}<br><small>${b}</small></span></li>`;
   const near = rel.slice().sort((a, b) => b.x - a.x).slice(0, 6), far = rel.slice().sort((a, b) => a.x - b.x).slice(0, 6), bridges = rel.filter(r => r.xn >= 20 && r.plus >= 1).sort((a, b) => b.plus - a.plus).slice(0, 6);
   const parts = filled.filter(p => gov[state.weight][m][p]).map(p => [pct(gov[state.weight][m][p].x), pname(p)]);
   const text = T.memberText(cast, all.length, parts, per?.breaks, per && num(per.expected, 1));
   $('#member').innerHTML = `<div class="name"><h2>${esc(name)}</h2><p>${esc(text)}</p></div>
-    <div class="strip" aria-hidden="true">${runs.map(r => `<i style="flex:${r.n};--c:${colour(r.q)}"></i>`).join('')}</div>
-    <div class="strip-key">${runs.map(r => `<span>${dot(r.q)}${T.party[r.q][1]}, ${day(D.votes[r.a][2])} – ${day(D.votes[r.b][2])}</span>`).join('')}</div>
+    <div class="strip" aria-hidden="true">${runs.map(r => `<i style="flex:${r.n};--c:${colour(r.q)}${r.party ? `;--r:${colour(r.party)}` : ''}"></i>`).join('')}</div>
+    <div class="strip-key">${runs.map(r => `<span>${mdot(r)}${standing(r)}, ${day(D.votes[r.a][2])} – ${day(D.votes[r.b][2])}</span>`).join('')}</div>
     <div class="mgrid">
       <div><h3>${T.like[0]}</h3><p>${T.like[1]}</p><ul class="near">${near.map(r => row(r, pct(r.x), `${r.same}/${r.n}`)).join('')}</ul></div>
       <div><h3>${T.bridges[0]}</h3><p>${T.bridges[1](esc(name))}</p>${bridges.length ? `<ul class="near">${bridges.map(r => row(r, T.bridgeVotes(num(r.plus, 1)), T.bridgeExp(r.xs, r.xn, num(r.exp, 1)))).join('')}</ul>` : `<p>${latest[m] === 'NONE' && !per ? T.needsParty : T.noBridge}</p>`}</div>
@@ -328,7 +346,7 @@ $('#member').addEventListener('click', e => { const b = e.target.closest('[data-
 {
   const inp = $('#who'), list = $('#wholist'), plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   let at = 0, found = [];
-  const paint = () => { list.innerHTML = found.map((m, i) => `<li role="option" id="w${m}" data-m="${m}" aria-selected="${i === at}">${dot(latest[m])}${esc(D.mps[m].name)}<small>${T.party[latest[m]][0]}</small></li>`).join('') || `<li>${T.noMatch}</li>`; inp.setAttribute('aria-activedescendant', found.length ? 'w' + found[at] : ''); list.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); };
+  const paint = () => { list.innerHTML = found.map((m, i) => `<li role="option" id="w${m}" data-m="${m}" aria-selected="${i === at}">${mdot(now[m])}${esc(D.mps[m].name)}<small>${standing(now[m], 0)}</small></li>`).join('') || `<li>${T.noMatch}</li>`; inp.setAttribute('aria-activedescendant', found.length ? 'w' + found[at] : ''); list.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); };
   const open = q => { found = D.mps.map((_, m) => m).filter(m => !q || plain(D.mps[m].name).includes(plain(q))); at = Math.max(0, q ? 0 : found.indexOf(state.mp)); list.hidden = false; inp.setAttribute('aria-expanded', true); paint(); };
   const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', false); inp.removeAttribute('aria-activedescendant'); inp.value = D.mps[state.mp].name; };
   inp.addEventListener('focus', () => { inp.select(); open(''); });
