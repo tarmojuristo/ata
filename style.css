@@ -149,7 +149,7 @@ details .scroll{max-height:460px;overflow:auto;margin-top:10px}
   .hero,.head,.member .name{grid-template-columns:minmax(0,1fr);gap:18px}.cols{columns:1}
   .keys button,.seg button{min-height:40px}.seg{border-radius:22px}.seg button{border-radius:20px}
   .topics{min-width:760px}.topics .lab{font-size:14px;line-height:1.15}
-  .rebels .r{grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding-top:6px}.rebels .track{grid-column:1/-1;grid-row:2}.rebels .top .tot,.rebels .top>span{display:none}
+  .rebels .r{grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding-top:6px}.rebels .track{grid-column:1/-1;grid-row:2}.rebels .top .tot,.rebels .top>span{display:none}.rebels .top .track span:last-child{left:auto!important;right:0}
   .foot{flex-wrap:wrap}.foot p{margin:12px 0 0}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
